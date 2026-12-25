@@ -2,20 +2,18 @@
 
 ## Project Overview
 
-This project demonstrates containerization and deployment of the Wisecow application using Docker and Kubernetes.
+This project demonstrates the containerization and deployment of the Wisecow application using Docker and Kubernetes.
 
-It includes an automated CI/CD pipeline using GitHub Actions to build and push Docker images to Docker Hub and deploy the updated application to a Kubernetes cluster using a self-hosted GitHub Actions runner.
+It implements an automated CI/CD pipeline using GitHub Actions to build and push Docker images to Docker Hub and deploy updated images to a local Kubernetes cluster using a self-hosted GitHub Actions runner.
 
-HTTPS communication is configured using Kubernetes Ingress and a TLS certificate.
+HTTPS communication is configured using Kubernetes Ingress, NGINX, and a TLS certificate.
 
 ## Technologies Used
 
 - Linux (Ubuntu)
 - Bash
-- Docker
-- Docker Hub
-- Kubernetes
-- Minikube
+- Docker and Docker Hub
+- Kubernetes and Minikube
 - GitHub Actions
 - NGINX Ingress Controller
 - TLS/HTTPS
@@ -39,33 +37,20 @@ wisecow/
 
 ## Docker Containerization
 
-The application is packaged into a Docker image using the Dockerfile.
+The application is packaged into a Docker image with the required dependencies:
 
-The container includes the required dependencies:
 - Bash
 - fortune-mod
 - cowsay
 - netcat-openbsd
 
-Docker Hub image:
+**Docker Hub:** https://hub.docker.com/r/parvathi2003/wisecow
 
-`parvathi2003/wisecow`
-
-Build the image locally:
+Build and run locally:
 
 ```bash
 docker build -t wisecow:v2 .
-```
-
-Run the container:
-
-```bash
 docker run -d -p 4499:4499 --name wisecow wisecow:v2
-```
-
-Test the application:
-
-```bash
 curl http://localhost:4499
 ```
 
@@ -73,81 +58,100 @@ curl http://localhost:4499
 
 The application is deployed to Minikube using Kubernetes manifests.
 
-Deployment configuration:
-- Kubernetes namespace: `wisecow`
-- Replicas: 2
-- Container port: 4499
-- Service type: NodePort
-- NodePort: 30499
+| Configuration | Value |
+|---|---|
+| Namespace | `wisecow` |
+| Replicas | 2 |
+| Container port | 4499 |
+| Service type | NodePort |
+| NodePort | 30499 |
 
-Apply the Kubernetes manifests:
+Deploy the application:
 
 ```bash
 kubectl apply -f kubernetes/
 ```
 
-Check deployment:
+Verify:
 
 ```bash
 kubectl get deployments -n wisecow
 kubectl get pods -n wisecow
 kubectl get services -n wisecow
+kubectl get ingress -n wisecow
 ```
 
-## TLS Configuration
+## TLS/HTTPS Configuration
 
 HTTPS is configured using:
+
 - NGINX Ingress Controller
 - Kubernetes TLS Secret
 - Self-signed TLS certificate for local testing
 
 The Ingress routes HTTPS traffic to the Wisecow Kubernetes Service.
 
-The local TLS certificate and private key are not committed to this repository.
+The certificate and private key are excluded from Git and are not committed to the repository.
+
+For local testing, the certificate can be verified using:
+
+```bash
+kubectl port-forward -n ingress-nginx svc/ingress-nginx-controller 8443:443
+```
+
+In another terminal:
+
+```bash
+curl --resolve wisecow.local:8443:127.0.0.1 \
+  --cacert ~/wisecow/tls/wisecow.crt \
+  https://wisecow.local:8443
+```
+
+This verifies HTTPS using the locally generated certificate.
 
 ## CI/CD Pipeline
 
-GitHub Actions automates the build and deployment process.
+GitHub Actions automates the image build, publishing, and deployment process.
 
-### Pipeline workflow
+### Pipeline Steps
 
 1. A code change is pushed to the `main` branch.
 2. GitHub Actions builds the Docker image.
-3. The image is pushed to Docker Hub with `latest` and Git commit SHA tags.
+3. The image is pushed to Docker Hub using `latest` and Git commit SHA tags.
 4. After a successful build, the self-hosted runner executes the deployment job.
-5. Kubernetes updates the Wisecow Deployment to use the new image.
-6. The pipeline checks the Kubernetes rollout status.
+5. Kubernetes updates the Wisecow Deployment with the new image.
+6. The pipeline verifies the Kubernetes rollout status.
 
-### GitHub Actions
+**Workflow file:** `.github/workflows/docker-build-push.yml`
 
-Workflow file:
+- Build job: GitHub-hosted runner.
+- Deployment job: Self-hosted Linux runner connected to Minikube.
+- Docker Hub credentials: Stored securely in GitHub repository secrets.
 
-`.github/workflows/docker-build-push.yml`
+**Note:** The self-hosted runner and local Minikube cluster must be running for automatic deployment.
 
-The build job uses a GitHub-hosted runner, while the deployment job uses a self-hosted Linux runner connected to the local Minikube cluster.
-
-Docker Hub credentials are stored securely using GitHub repository secrets.
-
-## Verification
-
-The deployment was verified successfully:
+## Verification Results
 
 - Docker image build and push: Successful
 - GitHub Actions CI/CD workflow: Successful
 - Kubernetes deployment: 2/2 replicas available
-- Both application pods: Running
+- Application pods: 2 Running
 - Pod restarts: 0
 - HTTPS endpoint: Tested successfully
 
 ## Security Notes
 
 - Docker Hub credentials are stored in GitHub Secrets.
-- TLS private keys and certificates are excluded from Git using `.gitignore`.
-- The self-hosted runner is used for trusted deployment workflows.
-- The local self-signed TLS certificate is intended for demonstration and testing, not production use.
+- TLS private keys and certificates are excluded using `.gitignore`.
+- Deployment runs through a self-hosted runner for the trusted `main` branch workflow.
+- The self-signed TLS certificate is intended for local demonstration, not production use.
 
 ## Author
 
-Parvathi S. Kallanagoudar
+**Parvathi S. Kallanagoudar**
 
 GitHub: https://github.com/ParvathiSKallanagoudar
+
+Project Repository: https://github.com/ParvathiSKallanagoudar/wisecow-devops-assignment
+
+Docker Hub: https://hub.docker.com/r/parvathi2003/wisecow
