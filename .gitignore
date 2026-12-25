@@ -1,0 +1,12 @@
+# TLS certificates and private keys
+tls/
+*.key
+*.crt
+
+# Application runtime files
+response
+
+# Secrets and local configuration
+.env
+.env.*
+kubeconfig
